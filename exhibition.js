@@ -575,6 +575,7 @@
 
     const imgWrap = el.lbStage.querySelector(".lightbox-img-wrap");
     if (isCoupleSplit(work)) {
+      imgWrap.classList.add("is-couple");
       imgWrap.style.boxShadow = "none";
       imgWrap.innerHTML = `
         <div class="lightbox-couple-wrap">
@@ -589,6 +590,7 @@
         </div>
       `;
     } else {
+      imgWrap.classList.remove("is-couple");
       imgWrap.style.boxShadow = "";
       imgWrap.innerHTML = `
         <img id="lbImg" class="lightbox-img" src="${work.thumb}" alt="馆藏预览" draggable="false" />
@@ -816,6 +818,32 @@
       if (!work) return;
       copyText(work.no, `已复制作品编号 ${work.no}`);
     });
+
+    // Mobile touch swipe left/right in lightbox
+    let touchStartX = 0;
+    let touchStartY = 0;
+    el.lbStage.addEventListener(
+      "touchstart",
+      (e) => {
+        if (e.touches.length !== 1) return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      },
+      { passive: true }
+    );
+    el.lbStage.addEventListener(
+      "touchend",
+      (e) => {
+        if (state.lightboxIdx < 0 || e.changedTouches.length !== 1) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          if (dx < 0 && state.lightboxIdx < state.filtered.length - 1) openLightbox(state.lightboxIdx + 1);
+          else if (dx > 0 && state.lightboxIdx > 0) openLightbox(state.lightboxIdx - 1);
+        }
+      },
+      { passive: true }
+    );
 
     window.addEventListener("keydown", (e) => {
       if (el.indexOverlay.classList.contains("open") && e.key === "Escape") {
