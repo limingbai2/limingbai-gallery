@@ -28,6 +28,7 @@
     cursorLabel: document.getElementById("cursorLabel"),
     heroStats: document.getElementById("heroStats"),
     heroTriptych: document.getElementById("heroTriptych"),
+    refreshQuartetBtn: document.getElementById("refreshQuartetBtn"),
     heroStage: document.getElementById("heroStage"),
     enterGalleryBtn: document.getElementById("enterGalleryBtn"),
     heroIndexBtn: document.getElementById("heroIndexBtn"),
@@ -203,57 +204,105 @@
     });
   }
 
-  // ---------- Live Hero Triptych (3 Curated Portrait Highlights) ----------
-  function renderHeroTriptych() {
-    const pickHalls = ["jp_illustration", "magazine_cover", "portrait_editorial"];
-    const picks = [];
-    for (const hid of pickHalls) {
-      const candidate = state.catalog.works.find(
-        (w) => w.hall === hid && classifyAspectBucket(w.aspect) === "portrait"
-      );
-      if (candidate) picks.push(candidate);
-    }
-    if (picks.length < 3) {
-      for (const w of state.catalog.works) {
-        if (picks.length >= 3) break;
-        if (!picks.includes(w) && classifyAspectBucket(w.aspect) === "portrait") picks.push(w);
-      }
-    }
+  // ---------- Live 4-Artwork Rotating Editorial Quartet ----------
+  let quartetTimer = null;
+  let quartetPaused = false;
+  let lastQuartetNos = new Set();
 
-    el.heroTriptych.innerHTML = picks
-      .map(
-        (w, i) => `
-      <div class="triptych-card slot-${i}" data-triptych-no="${w.no}">
-        <img src="${w.thumb}" alt="${w.no}" draggable="false" />
-        <div class="watermark-center" aria-hidden="true"><span class="watermark-text">limingbai</span></div>
-        <span class="triptych-tag">${w.no}</span>
-      </div>
-    `
-      )
-      .join("");
-
-    // Subtle mouse parallax on hero triptych
-    el.heroStage.addEventListener(
-      "mousemove",
-      (e) => {
-        const rect = el.heroStage.getBoundingClientRect();
-        const nx = (e.clientX - rect.left) / rect.width - 0.5;
-        const ny = (e.clientY - rect.top) / rect.height - 0.5;
-        el.heroTriptych.querySelectorAll(".triptych-card").forEach((card, i) => {
-          const baseY = i === 0 ? 32 : i === 1 ? -24 : 44;
-          const depth = i === 1 ? 18 : 11;
-          card.style.transform = `translate3d(${nx * depth}px, ${baseY + ny * depth}px, 0)`;
-        });
-      },
-      { passive: true }
+  function pickFourDiversePortraits() {
+    const portraitPool = state.catalog.works.filter(
+      (w) => classifyAspectBucket(w.aspect) === "portrait" || classifyAspectBucket(w.aspect) === "square"
     );
+    // Group by hall so the 4 picks always showcase 4 distinct styles/halls
+    const byHall = new Map();
+    for (const w of portraitPool) {
+      if (!byHall.has(w.hall)) byHall.set(w.hall, []);
+      byHall.get(w.hall).push(w);
+    }
+    const hallIds = [...byHall.keys()].sort(() => Math.random() - 0.5);
+    const picks = [];
+    for (const hid of hallIds) {
+      if (picks.length >= 4) break;
+      const list = byHall.get(hid).filter((w) => !lastQuartetNos.has(w.no));
+      const pool = list.length > 0 ? list : byHall.get(hid);
+      picks.push(pool[Math.floor(Math.random() * pool.length)]);
+    }
+    while (picks.length < 4 && portraitPool.length > picks.length) {
+      const cand = portraitPool[Math.floor(Math.random() * portraitPool.length)];
+      if (!picks.includes(cand)) picks.push(cand);
+    }
+    lastQuartetNos = new Set(picks.map((p) => p.no));
+    return picks;
+  }
 
-    el.heroStage.addEventListener("mouseleave", () => {
-      el.heroTriptych.querySelectorAll(".triptych-card").forEach((card, i) => {
-        const baseY = i === 0 ? 32 : i === 1 ? -24 : 44;
-        card.style.transform = `translateY(${baseY}px)`;
-      });
+  function renderHeroTriptych() {
+    const renderCards = (animateSwap = false) => {
+      const picks = pickFourDiversePortraits();
+      const existing = el.heroTriptych.querySelectorAll(".triptych-card");
+
+      if (animateSwap && existing.length === 4) {
+        existing.forEach((card, i) => {
+          setTimeout(() => card.classList.add("is-swapping"), i * 70);
+        });
+        setTimeout(() => {
+          picks.forEach((w, i) => {
+            const card = existing[i];
+            card.dataset.triptychNo = w.no;
+            const img = card.querySelector("img");
+            const tag = card.querySelector(".triptych-tag");
+            if (img) {
+              img.src = w.thumb;
+              img.alt = w.no;
+            }
+            if (tag) tag.textContent = w.no;
+            setTimeout(() => card.classList.remove("is-swapping"), i * 75);
+          });
+        }, 360);
+        return;
+      }
+
+      el.heroTriptych.innerHTML = picks
+        .map(
+          (w, i) => `
+        <div class="triptych-card slot-${i}" data-triptych-no="${w.no}">
+          <img src="${w.thumb}" alt="${w.no}" draggable="false" />
+          <div class="watermark-center" aria-hidden="true"><span class="watermark-text">limingbai</span></div>
+          <span class="triptych-tag">${w.no}</span>
+        </div>
+      `
+        )
+        .join("");
+    };
+
+    const resetAutoRotate = () => {
+      clearInterval(quartetTimer);
+      quartetTimer = setInterval(() => {
+        if (!quartetPaused && !document.hidden && state.lightboxIdx < 0) {
+          renderCards(true);
+        }
+      }, 5500);
+    };
+
+    renderCards(false);
+    resetAutoRotate();
+
+    el.heroTriptych.addEventListener("mouseenter", () => {
+      quartetPaused = true;
     });
+    el.heroTriptych.addEventListener("mouseleave", () => {
+      quartetPaused = false;
+    });
+
+    if (el.refreshQuartetBtn) {
+      el.refreshQuartetBtn.addEventListener("click", () => {
+        el.refreshQuartetBtn.classList.remove("spinning");
+        void el.refreshQuartetBtn.offsetWidth;
+        el.refreshQuartetBtn.classList.add("spinning");
+        renderCards(true);
+        resetAutoRotate();
+        setTimeout(() => el.refreshQuartetBtn.classList.remove("spinning"), 620);
+      });
+    }
 
     el.heroTriptych.addEventListener("click", (e) => {
       const card = e.target.closest(".triptych-card[data-triptych-no]");
@@ -263,6 +312,7 @@
       if (idx >= 0) {
         openLightbox(idx);
       } else {
+        state.activeGroup = "all";
         state.activeHall = "all";
         state.activeAspect = "all";
         renderHallNav();
