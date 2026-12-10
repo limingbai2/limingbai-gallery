@@ -73,18 +73,30 @@
 
   async function copyText(text, successMsg) {
     try {
-      await navigator.clipboard.writeText(text);
-      showToast(successMsg);
-    } catch {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        showToast(successMsg);
+        return;
+      }
+    } catch {}
+    // Bulletproof fallback for Android WeChat / Xiaohongshu / Douyin WebViews
+    try {
       const ta = document.createElement("textarea");
       ta.value = text;
+      ta.setAttribute("readonly", "");
       ta.style.position = "fixed";
+      ta.style.top = "0";
+      ta.style.left = "-9999px";
       ta.style.opacity = "0";
       document.body.appendChild(ta);
+      ta.focus({ preventScroll: true });
       ta.select();
+      ta.setSelectionRange(0, text.length);
       document.execCommand("copy");
       document.body.removeChild(ta);
       showToast(successMsg);
+    } catch {
+      showToast(`请手动记住编号：${text}`);
     }
   }
 
