@@ -582,25 +582,26 @@ body {
 }
 
 .hero-service-block {
-  margin-top: 28px;
-  padding: 18px 0;
+  margin-top: 26px;
+  padding: 16px 0;
   border-top: 1px solid var(--gold-line);
   border-bottom: 1px solid var(--gold-line);
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 22px;
+  gap: 12px 18px;
   flex-wrap: wrap;
 }
 
 .service-item {
-  display: flex;
+  display: inline-flex;
   align-items: baseline;
-  gap: 7px;
+  gap: 6px;
+  white-space: nowrap;
 }
 
 .s-price {
   font-family: var(--font-serif);
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 600;
   color: var(--gold);
 }
@@ -1341,6 +1342,12 @@ body {
   margin-top: 6px;
 }
 
+.footer-license {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  opacity: 0.78;
+}
+
 /* ---------- Velvet Obsidian Museum Darkroom Lightbox ---------- */
 .lightbox-backdrop {
   position: fixed;
@@ -1549,26 +1556,26 @@ body {
 }
 
 .lb-price-note {
-  padding: 16px 0;
+  padding: 14px 0;
   border-top: 1px solid rgba(200, 164, 104, 0.22);
   border-bottom: 1px solid rgba(200, 164, 104, 0.22);
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-bottom: 20px;
+  gap: 8px;
+  margin-bottom: 18px;
 }
 
 .lb-price-row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  font-size: 13px;
+  font-size: 12.5px;
   color: rgba(244, 236, 225, 0.78);
 }
 
 .lb-price-row strong {
   font-family: var(--font-serif);
-  font-size: 19px;
+  font-size: 17px;
   font-weight: 500;
   color: var(--gold-bright);
 }
@@ -1743,11 +1750,14 @@ body {
   .hero-service-block {
     margin-top: 18px;
     padding: 12px 0;
-    gap: 10px 16px;
+    gap: 8px 12px;
     width: 100%;
   }
+  .hero-service-block .s-divider {
+    display: none;
+  }
   .s-price {
-    font-size: 19px;
+    font-size: 17.5px;
   }
   .hero-actions {
     margin-top: 20px;
