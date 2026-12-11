@@ -4,7 +4,7 @@
 
   // Updated automatically when you save your Website ID in the local Mac Analytics Dashboard
   const CONFIG = {
-    websiteId: "",
+    websiteId: "b7e8dabf-ae29-458a-a4d6-c522d41a2764",
     scriptUrl: "https://cloud.umami.is/script.js",
   };
 
