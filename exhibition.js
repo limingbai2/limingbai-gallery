@@ -65,6 +65,12 @@
   };
 
   let toastTimer = null;
+  function trackEvent(name, data) {
+    if (typeof window.limingbaiTrack === "function") {
+      window.limingbaiTrack(name, data);
+    }
+  }
+
   function showToast(msg) {
     el.toast.textContent = msg;
     el.toast.classList.add("show");
@@ -300,6 +306,7 @@
         el.refreshQuartetBtn.classList.add("spinning");
         renderCards(true);
         resetAutoRotate();
+        trackEvent("quartet_refresh", { action: "manual" });
         setTimeout(() => el.refreshQuartetBtn.classList.remove("spinning"), 620);
       });
     }
@@ -671,6 +678,12 @@
     el.lbBackdrop.classList.add("open");
     el.lbBackdrop.setAttribute("aria-hidden", "false");
     document.body.style.overflow = "hidden";
+    trackEvent("artwork_view", {
+      no: work.no,
+      hall: work.hall,
+      hall_name: hall ? hall.name : work.hall,
+      aspect: work.aspect || "",
+    });
   }
 
   function closeLightbox() {
@@ -737,6 +750,10 @@
       closeIndexOverlay();
       renderHallNav();
       applyFilters();
+      if (state.activeHall !== "all") {
+        const h = state.hallMap.get(state.activeHall);
+        trackEvent("hall_view", { group: state.activeGroup, hall: state.activeHall, hall_name: h ? h.name : state.activeHall });
+      }
       el.galleryAnchor.scrollIntoView({ behavior: "smooth", block: "start" });
     });
 
@@ -748,6 +765,10 @@
       state.activeHall = "all";
       renderHallNav();
       applyFilters();
+      if (state.activeGroup !== "all") {
+        const g = (state.catalog.groups || []).find((x) => x.id === state.activeGroup);
+        trackEvent("hall_view", { group: state.activeGroup, hall: "group_all", hall_name: g ? `[大区] ${g.name}` : state.activeGroup });
+      }
     });
 
     // Sub-room tabs
@@ -757,6 +778,10 @@
       state.activeHall = btn.dataset.hall;
       renderHallNav();
       applyFilters();
+      if (state.activeHall !== "all") {
+        const h = state.hallMap.get(state.activeHall);
+        trackEvent("hall_view", { group: state.activeGroup, hall: state.activeHall, hall_name: h ? h.name : state.activeHall });
+      }
     });
 
     // Layout mode switcher
@@ -767,6 +792,7 @@
       el.layoutSwitch.querySelectorAll(".layout-btn").forEach((b) => b.classList.toggle("active", b === btn));
       resetStage();
       renderNextBatch();
+      trackEvent("layout_switch", { layout: state.layoutMode });
     });
 
     // Responsive masonry reflow
@@ -812,11 +838,17 @@
     });
 
     // Global Search (works from any hall, auto-scrolls into view, Enter opens exact match)
+    let searchTrackTimer = null;
     el.searchInput.addEventListener("input", () => {
       state.searchQuery = el.searchInput.value;
       el.searchClear.classList.toggle("visible", state.searchQuery.length > 0);
       applyFilters();
-      if (state.searchQuery.trim()) {
+      const q = state.searchQuery.trim();
+      clearTimeout(searchTrackTimer);
+      if (q) {
+        searchTrackTimer = setTimeout(() => {
+          trackEvent("search_query", { q: q.slice(0, 32), results: state.filtered.length });
+        }, 850);
         const rect = el.galleryAnchor.getBoundingClientRect();
         if (rect.top > window.innerHeight * 0.45) {
           el.galleryAnchor.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -844,6 +876,9 @@
       if (copyBtn) {
         const no = copyBtn.dataset.copyNo;
         copyText(no, `已复制编号 ${no}，详情咨询店主`);
+        const w = (state.catalog.works || []).find((x) => x.no === no);
+        const h = w ? state.hallMap.get(w.hall) : null;
+        trackEvent("copy_code", { no, hall: w ? w.hall : "", hall_name: h ? h.name : "", source: "card" });
         return;
       }
       const frame = e.target.closest(".art-frame[data-open-idx]");
@@ -879,6 +914,8 @@
       const work = state.filtered[state.lightboxIdx];
       if (!work) return;
       copyText(work.no, `已复制作品编号 ${work.no}`);
+      const h = state.hallMap.get(work.hall);
+      trackEvent("copy_code", { no: work.no, hall: work.hall, hall_name: h ? h.name : "", source: "lightbox" });
     });
 
     // Mobile touch swipe left/right in lightbox
@@ -924,6 +961,9 @@
 
   async function init() {
     bindEvents();
+    if (window.__LIMINGBAI_OWNER_TOAST__) {
+      setTimeout(() => showToast(window.__LIMINGBAI_OWNER_TOAST__), 400);
+    }
     try {
       const resp = await fetch("./exhibition_catalog.json", { cache: "no-store" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
